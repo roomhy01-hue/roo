@@ -374,8 +374,27 @@
                 }
             })();
 
-            // Set Session
+            // Set Session - Store multiple accounts
             const user = { loginId: loginId, ownerId: loginId, role: 'owner', name: db[loginId].profile?.name || 'Owner' };
+            
+            // Get existing accounts or initialize empty array
+            let ownerAccounts = JSON.parse(localStorage.getItem('owner_accounts') || '[]');
+            
+            // Check if this account already exists
+            const existingAccountIndex = ownerAccounts.findIndex(acc => acc.loginId === loginId);
+            
+            if (existingAccountIndex === -1) {
+                // Add new account
+                ownerAccounts.push(user);
+            } else {
+                // Update existing account
+                ownerAccounts[existingAccountIndex] = user;
+            }
+            
+            // Store all accounts
+            localStorage.setItem('owner_accounts', JSON.stringify(ownerAccounts));
+            
+            // Set current active account
             localStorage.setItem('user', JSON.stringify(user));
             sessionStorage.setItem('owner_session', JSON.stringify(user));
 
@@ -388,6 +407,24 @@
         function proceedToDashboard(loginId, ownerData) {
             const user = { loginId: loginId, ownerId: loginId, role: 'owner', name: ownerData.profile?.name || 'Owner' };
             
+            // Get existing accounts or initialize empty array
+            let ownerAccounts = JSON.parse(localStorage.getItem('owner_accounts') || '[]');
+            
+            // Check if this account already exists
+            const existingAccountIndex = ownerAccounts.findIndex(acc => acc.loginId === loginId);
+            
+            if (existingAccountIndex === -1) {
+                // Add new account
+                ownerAccounts.push(user);
+            } else {
+                // Update existing account
+                ownerAccounts[existingAccountIndex] = user;
+            }
+            
+            // Store all accounts
+            localStorage.setItem('owner_accounts', JSON.stringify(ownerAccounts));
+            
+            // Set current active account
             localStorage.setItem('user', JSON.stringify(user));
             sessionStorage.setItem('owner_session', JSON.stringify(user));
 

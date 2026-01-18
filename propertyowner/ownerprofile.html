@@ -154,6 +154,14 @@
             
             localStorage.setItem('roomhy_owners_db', JSON.stringify(db));
             
+            // Update owner_accounts array with email for notifications
+            let ownerAccounts = JSON.parse(localStorage.getItem('owner_accounts') || '[]');
+            const accountIndex = ownerAccounts.findIndex(acc => acc.loginId === loginId);
+            if (accountIndex !== -1) {
+                ownerAccounts[accountIndex].email = email;
+                localStorage.setItem('owner_accounts', JSON.stringify(ownerAccounts));
+            }
+            
             // Update Session
             user.name = name;
             user.email = email;

@@ -9,7 +9,7 @@
         if(!Array.isArray(raw)) return [];
         return raw.map(c => ({
             name: c.name || c.city || c.title || 'Unknown',
-            img: c.img || ('images/OIP.webp'),
+            img: c.image || c.img || ('images/OIP.webp'),
             icon: c.icon || 'building-2'
         }));
     }

@@ -319,11 +319,20 @@
 
             unsubscribeMessages = window.onSnapshot(q, (snapshot) => {
                 const messagesDiv = document.getElementById('messages');
-                messagesDiv.innerHTML = '';
+                let hasNewTenantMessage = false;
+                let latestTenantMessage = null;
 
                 snapshot.forEach((msgDoc) => {
                     const msg = msgDoc.data();
                     const isOwner = msg.sender === 'owner';
+                    
+                    // Track new tenant messages for notification
+                    if (!isOwner && !msg.notified) {
+                        hasNewTenantMessage = true;
+                        latestTenantMessage = msg;
+                        // Mark as notified to avoid duplicate notifications
+                        msg.notified = true;
+                    }
                     
                     const msgContainer = document.createElement('div');
                     msgContainer.className = `message-container flex w-full ${isOwner ? 'justify-end' : 'justify-start'}`;
@@ -360,6 +369,11 @@
 
                 messagesDiv.scrollTop = messagesDiv.scrollHeight;
                 refreshIcons();
+
+                // Send email notification for new tenant messages
+                if (hasNewTenantMessage && latestTenantMessage) {
+                    sendChatNotification(latestTenantMessage);
+                }
             });
         }
 
@@ -458,6 +472,47 @@
                 }
             } catch (err) {
                 console.error('Error updating decision:', err);
+            }
+        }
+
+        // Send email notification for new chat messages
+        async function sendChatNotification(message) {
+            if (!currentOwner || !currentChat) return;
+
+            try {
+                const ownerId = currentOwner.loginId || currentOwner.ownerId;
+                const tenantName = currentChat.name || 'Tenant';
+                
+                // Get owner's email from localStorage (stored during onboarding)
+                const ownerAccounts = JSON.parse(localStorage.getItem('owner_accounts') || '[]');
+                const currentAccount = ownerAccounts.find(acc => acc.loginId === ownerId);
+                
+                if (!currentAccount || !currentAccount.email) {
+                    console.warn('Owner email not found for notifications');
+                    return;
+                }
+
+                const API_URL = 'https://roomhy-backend.onrender.com';
+                const response = await fetch(`${API_URL}/api/notifications/chat-message`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({
+                        ownerId: ownerId,
+                        tenantName: tenantName,
+                        message: message.text,
+                        chatId: `${currentChat.user_id}_${ownerId}`
+                    })
+                });
+
+                if (response.ok) {
+                    console.log('✅ Chat notification email sent to owner');
+                } else {
+                    console.warn('âš ï¸ Failed to send chat notification email');
+                }
+            } catch (error) {
+                console.error('Error sending chat notification:', error);
             }
         }
 

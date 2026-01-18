@@ -573,6 +573,9 @@
     <script>
         lucide.createIcons();
 
+        // API Configuration
+        const API_URL = 'https://roomhy-backend.onrender.com';
+
         // ======================================================
         // START: Filter Properties by Type & City from URL Parameters
         // ======================================================
@@ -676,21 +679,224 @@
             }
         }
 
+        // ======================================================
+        // Load Cities from API and populate dropdowns
+        // ======================================================
+        async function loadCities() {
+            try {
+                const response = await fetch(`${API_URL}/api/locations/cities`);
+                if (!response.ok) {
+                    throw new Error('Failed to fetch cities');
+                }
+                const data = await response.json();
+                const cities = data.success ? data.data : data;
+
+                // Populate desktop city dropdown
+                const desktopSelect = document.getElementById('desktop-select-city');
+                if (desktopSelect) {
+                    desktopSelect.innerHTML = '<option value="">Select a city</option>';
+                    cities.forEach(city => {
+                        const option = document.createElement('option');
+                        option.value = city.name.toLowerCase().replace(/\s+/g, '-');
+                        option.textContent = `${city.name}, ${city.state}`;
+                        desktopSelect.appendChild(option);
+                    });
+                }
+
+                // Populate mobile city dropdown
+                const mobileSelect = document.getElementById('mobile-select-city');
+                if (mobileSelect) {
+                    mobileSelect.innerHTML = '<option value="">Select a city</option>';
+                    cities.forEach(city => {
+                        const option = document.createElement('option');
+                        option.value = city.name.toLowerCase().replace(/\s+/g, '-');
+                        option.textContent = `${city.name}, ${city.state}`;
+                        mobileSelect.appendChild(option);
+                    });
+                }
+
+                console.log('Cities loaded successfully:', cities.length);
+            } catch (error) {
+                console.error('Error loading cities:', error);
+                // Fallback to hardcoded cities
+                const fallbackCities = [
+                    { name: 'Bangalore', state: 'Karnataka' },
+                    { name: 'Chennai', state: 'Tamil Nadu' },
+                    { name: 'Coimbatore', state: 'Tamil Nadu' }
+                ];
+
+                const desktopSelect = document.getElementById('desktop-select-city');
+                const mobileSelect = document.getElementById('mobile-select-city');
+
+                [desktopSelect, mobileSelect].forEach(select => {
+                    if (select) {
+                        select.innerHTML = '<option value="">Select a city</option>';
+                        fallbackCities.forEach(city => {
+                            const option = document.createElement('option');
+                            option.value = city.name.toLowerCase().replace(/\s+/g, '-');
+                            option.textContent = `${city.name}, ${city.state}`;
+                            select.appendChild(option);
+                        });
+                    }
+                });
+            }
+        }
+
+        // ======================================================
+        // Load Areas based on selected city
+        // ======================================================
+        async function loadAreasForCity(cityName) {
+            if (!cityName) {
+                // Reset area dropdowns
+                const desktopAreaSelect = document.getElementById('desktop-select-area');
+                const mobileAreaSelect = document.getElementById('mobile-select-area');
+                if (desktopAreaSelect) desktopAreaSelect.innerHTML = '<option value="">First select a city</option>';
+                if (mobileAreaSelect) mobileAreaSelect.innerHTML = '<option value="">First select a city</option>';
+                return;
+            }
+
+            try {
+                const response = await fetch(`${API_URL}/api/locations/areas/city/${encodeURIComponent(cityName)}`);
+                if (!response.ok) {
+                    throw new Error('Failed to fetch areas');
+                }
+                const data = await response.json();
+                const areas = data.success ? data.data : data;
+
+                // Populate desktop area dropdown
+                const desktopAreaSelect = document.getElementById('desktop-select-area');
+                if (desktopAreaSelect) {
+                    desktopAreaSelect.innerHTML = '<option value="">Select an area</option>';
+                    areas.forEach(area => {
+                        const option = document.createElement('option');
+                        option.value = area.name.toLowerCase().replace(/\s+/g, '-');
+                        option.textContent = area.name;
+                        desktopAreaSelect.appendChild(option);
+                    });
+                }
+
+                // Populate mobile area dropdown
+                const mobileAreaSelect = document.getElementById('mobile-select-area');
+                if (mobileAreaSelect) {
+                    mobileAreaSelect.innerHTML = '<option value="">Select an area</option>';
+                    areas.forEach(area => {
+                        const option = document.createElement('option');
+                        option.value = area.name.toLowerCase().replace(/\s+/g, '-');
+                        option.textContent = area.name;
+                        mobileAreaSelect.appendChild(option);
+                    });
+                }
+
+                console.log('Areas loaded for city:', cityName, areas.length);
+            } catch (error) {
+                console.error('Error loading areas:', error);
+                // Fallback to empty areas
+                const desktopAreaSelect = document.getElementById('desktop-select-area');
+                const mobileAreaSelect = document.getElementById('mobile-select-area');
+                if (desktopAreaSelect) desktopAreaSelect.innerHTML = '<option value="">No areas available</option>';
+                if (mobileAreaSelect) mobileAreaSelect.innerHTML = '<option value="">No areas available</option>';
+            }
+        }
+
         // Call on page load
-        document.addEventListener('DOMContentLoaded', function() {
-            // First auto-select city if URL has city parameter
+        document.addEventListener('DOMContentLoaded', async function() {
+            // Load cities first
+            await loadCities();
+            
+            // Then auto-select city if URL has city parameter
             autoSelectCityInDropdowns();
+            
             // Get the selected city and populate areas
             const cityValue = document.getElementById('desktop-select-city')?.value || document.getElementById('mobile-select-city')?.value || '';
             if (cityValue) {
-                populateAreaOptionsFromVisits(cityValue);
+                await loadAreasForCity(cityValue);
                 updateAreaDropdown(cityValue);
-            } else {
-                populateAreaOptionsFromVisits('');
             }
+            
             // Load and filter properties with URL parameters
             loadWebsiteListing();
         });
+
+        // ======================================================
+        // Event Listeners for Filter Dropdowns
+        // ======================================================
+        
+        // Desktop city dropdown change handler
+        document.getElementById('desktop-select-city')?.addEventListener('change', async function() {
+            const selectedCity = this.value;
+            await loadAreasForCity(selectedCity);
+            
+            // Sync mobile dropdown
+            const mobileSelect = document.getElementById('mobile-select-city');
+            if (mobileSelect) mobileSelect.value = selectedCity;
+            
+            // Apply filters
+            applyFilters();
+        });
+
+        // Mobile city dropdown change handler
+        document.getElementById('mobile-select-city')?.addEventListener('change', async function() {
+            const selectedCity = this.value;
+            await loadAreasForCity(selectedCity);
+            
+            // Sync desktop dropdown
+            const desktopSelect = document.getElementById('desktop-select-city');
+            if (desktopSelect) desktopSelect.value = selectedCity;
+            
+            // Apply filters
+            applyFilters();
+        });
+
+        // Desktop area dropdown change handler
+        document.getElementById('desktop-select-area')?.addEventListener('change', function() {
+            // Sync mobile dropdown
+            const mobileSelect = document.getElementById('mobile-select-area');
+            if (mobileSelect) mobileSelect.value = this.value;
+            
+            // Apply filters
+            applyFilters();
+        });
+
+        // Mobile area dropdown change handler
+        document.getElementById('mobile-select-area')?.addEventListener('change', function() {
+            // Sync desktop dropdown
+            const desktopSelect = document.getElementById('desktop-select-area');
+            if (desktopSelect) desktopSelect.value = this.value;
+            
+            // Apply filters
+            applyFilters();
+        });
+
+        // Price range change handlers
+        document.getElementById('desktop-min-price')?.addEventListener('change', applyFilters);
+        document.getElementById('desktop-max-price')?.addEventListener('change', applyFilters);
+        document.getElementById('mobile-min-price')?.addEventListener('change', applyFilters);
+        document.getElementById('mobile-max-price')?.addEventListener('change', applyFilters);
+
+        // Gender change handlers
+        document.getElementById('desktop-gender')?.addEventListener('change', applyFilters);
+        document.getElementById('mobile-gender')?.addEventListener('change', applyFilters);
+
+        // Property type change handlers
+        document.getElementById('desktop-property-type')?.addEventListener('change', applyFilters);
+        document.getElementById('mobile-property-type')?.addEventListener('change', applyFilters);
+
+        // ======================================================
+        // Apply Filters Function
+        // ======================================================
+        function applyFilters() {
+            const filters = {
+                city: document.getElementById('desktop-select-city')?.value || document.getElementById('mobile-select-city')?.value || '',
+                area: document.getElementById('desktop-select-area')?.value || document.getElementById('mobile-select-area')?.value || '',
+                minPrice: document.getElementById('desktop-min-price')?.value || document.getElementById('mobile-min-price')?.value || '',
+                maxPrice: document.getElementById('desktop-max-price')?.value || document.getElementById('mobile-max-price')?.value || '',
+                gender: document.getElementById('desktop-gender')?.value || document.getElementById('mobile-gender')?.value || '',
+                propertyType: document.getElementById('desktop-property-type')?.value || document.getElementById('mobile-property-type')?.value || ''
+            };
+
+            // Reload properties with filters
+            loadWebsiteListing(filters);
+        }
 
         // ======================================================
         // Auto-select City in Dropdown if URL has city parameter
@@ -888,69 +1094,38 @@
                 </div>`;
         }
 
-        function loadWebsiteListing() {
+        function loadWebsiteListing(providedFilters = null) {
+            // If filters are provided, use them; otherwise read from DOM
+            const filters = providedFilters || {
+                city: document.getElementById('desktop-select-city')?.value || document.getElementById('mobile-select-city')?.value || '',
+                area: document.getElementById('desktop-select-area')?.value || document.getElementById('mobile-select-area')?.value || '',
+                minPrice: document.getElementById('desktop-min-price')?.value || document.getElementById('mobile-min-price')?.value || '',
+                maxPrice: document.getElementById('desktop-max-price')?.value || document.getElementById('mobile-max-price')?.value || '',
+                gender: document.getElementById('desktop-gender')?.value || document.getElementById('mobile-gender')?.value || '',
+                propertyType: document.getElementById('desktop-property-type')?.value || document.getElementById('mobile-property-type')?.value || ''
+            };
+
             // Check if this is the initial load with URL parameters
             const typeParam = getUrlParam('type') || '';
             const cityParam = getUrlParam('city') || '';
             
-            // Get filter values from both desktop and mobile selects
-            let desktopCity = document.getElementById('desktop-select-city')?.value || '';
-            let mobileCity = document.getElementById('mobile-select-city')?.value || '';
-            
-            // If URL has city parameter and no select is set, use URL parameter
-            if (cityParam && !desktopCity && !mobileCity) {
-                desktopCity = cityParam;
+            // If no filters provided and URL has city parameter, use it
+            if (!providedFilters && cityParam && !filters.city) {
+                filters.city = cityParam;
                 const desktopSelect = document.getElementById('desktop-select-city');
                 const mobileSelect = document.getElementById('mobile-select-city');
                 if (desktopSelect) desktopSelect.value = cityParam;
                 if (mobileSelect) mobileSelect.value = cityParam;
             }
             
-            const cityValue = (desktopCity || mobileCity || '').toString().toLowerCase();
-            
-            const desktopArea = document.getElementById('desktop-select-area')?.value || '';
-            const mobileArea = document.getElementById('mobile-select-area')?.value || '';
-            const areaValue = (desktopArea || mobileArea).toString();
-            
-            // Get price range filters
-            const desktopMinPrice = document.getElementById('desktop-min-price')?.value || '';
-            const mobileMinPrice = document.getElementById('mobile-min-price')?.value || '';
-            const minPrice = desktopMinPrice || mobileMinPrice || '';
-            
-            const desktopMaxPrice = document.getElementById('desktop-max-price')?.value || '';
-            const mobileMaxPrice = document.getElementById('mobile-max-price')?.value || '';
-            const maxPrice = desktopMaxPrice || mobileMaxPrice || '';
-            
-            // Get gender filter
-            const desktopGender = document.getElementById('desktop-gender')?.value || '';
-            const mobileGender = document.getElementById('mobile-gender')?.value || '';
-            const genderValue = desktopGender || mobileGender || '';
-            
-            // Get property type filter
-            const desktopPropertyType = document.getElementById('desktop-property-type')?.value || '';
-            const mobilePropertyType = document.getElementById('mobile-property-type')?.value || '';
-            const propertyTypeValue = (desktopPropertyType || mobilePropertyType || typeParam || '').toString().toLowerCase();
-            
-            // Get occupancy filter
-            const desktopOccupancy = document.getElementById('desktop-occupancy')?.value || '';
-            const mobileOccupancy = document.getElementById('mobile-occupancy')?.value || '';
-            const occupancyValue = desktopOccupancy || mobileOccupancy || '';
-
-            // Build filters object for API
-            const filters = {};
-            if (cityValue) {
-                filters.city = cityValue;
-                console.log('Loading properties for city:', cityValue);
+            // If no filters provided and URL has type parameter, use it for property type
+            if (!providedFilters && typeParam && !filters.propertyType) {
+                filters.propertyType = typeParam;
+                const desktopSelect = document.getElementById('desktop-property-type');
+                const mobileSelect = document.getElementById('mobile-property-type');
+                if (desktopSelect) desktopSelect.value = typeParam;
+                if (mobileSelect) mobileSelect.value = typeParam;
             }
-            if (areaValue) filters.area = areaValue;
-            if (genderValue) filters.gender = genderValue;
-            if (propertyTypeValue) {
-                filters.propertyType = propertyTypeValue;
-                console.log('Filtering by property type:', propertyTypeValue);
-            }
-            if (minPrice) filters.minPrice = minPrice;
-            if (maxPrice && maxPrice !== '50000_plus') filters.maxPrice = maxPrice;
-            if (occupancyValue) filters.occupancy = occupancyValue;
 
             // Fetch from API with filters
             fetchPropertiesFromAPI(filters).then(visits => {
@@ -958,14 +1133,6 @@
 
                 // Filter to only show properties with professional photos
                 filtered = filtered.filter(v => v.professionalPhotos && v.professionalPhotos.length > 0);
-
-                // Additional client-side filtering if needed
-                if (genderValue) {
-                    filtered = filtered.filter(v => {
-                        const gender = (v.propertyInfo && v.propertyInfo.gender || '').toString().toLowerCase();
-                        return gender === genderValue.toLowerCase() || gender === 'co-ed' || genderValue.toLowerCase() === 'co-ed';
-                    });
-                }
 
                 const grid = document.getElementById('propertiesGrid');
                 if (!grid) return;
@@ -991,22 +1158,7 @@
         }
 
         // Wire up selects to reload list
-        document.getElementById('desktop-select-city')?.addEventListener('change', (e) => { populateAreaOptionsFromVisits(e.target.value); loadWebsiteListing(); });
-        document.getElementById('mobile-select-city')?.addEventListener('change', (e) => { populateAreaOptionsFromVisits(e.target.value); loadWebsiteListing(); });
-        document.getElementById('desktop-select-area')?.addEventListener('change', loadWebsiteListing);
-        document.getElementById('mobile-select-area')?.addEventListener('change', loadWebsiteListing);
-        
-        // Wire up price filters
-        document.getElementById('desktop-min-price')?.addEventListener('change', loadWebsiteListing);
-        document.getElementById('mobile-min-price')?.addEventListener('change', loadWebsiteListing);
-        document.getElementById('desktop-max-price')?.addEventListener('change', loadWebsiteListing);
-        document.getElementById('mobile-max-price')?.addEventListener('change', loadWebsiteListing);
-        
-        // Wire up gender filters
-        document.getElementById('desktop-gender')?.addEventListener('change', loadWebsiteListing);
-        document.getElementById('mobile-gender')?.addEventListener('change', loadWebsiteListing);
-        
-        // Wire up property type filters
+        // Note: Event listeners moved to main event listener section above
         document.getElementById('desktop-property-type')?.addEventListener('change', loadWebsiteListing);
         document.getElementById('mobile-property-type')?.addEventListener('change', loadWebsiteListing);
         
@@ -1446,13 +1598,19 @@
         const mobileApplyFilters = document.getElementById('mobile-apply-filters');
         if (mobileApplyFilters) {
             mobileApplyFilters.addEventListener('click', () => {
-                loadWebsiteListing();
+                applyFilters();
                 toggleMobileFilterDrawer();
             });
         }
         
         if (filterToggleDesktop) {
             filterToggleDesktop.addEventListener('click', toggleDesktopSidebar);
+        }
+
+        // Desktop apply filters button
+        const desktopApplyFilters = document.getElementById('desktop-apply-filters');
+        if (desktopApplyFilters) {
+            desktopApplyFilters.addEventListener('click', applyFilters);
         }
         
         /* Hero Slideshow JS */

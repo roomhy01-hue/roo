@@ -60,6 +60,7 @@ app.use('/api/favorites', require('./roomhy-backend/routes/favoritesRoutes'));
 app.use('/api/bids', require('./roomhy-backend/routes/bidsRoutes'));
 app.use('/api/kyc', require('./roomhy-backend/routes/kycRoutes'));
 app.use('/api/cities', require('./roomhy-backend/routes/citiesRoutes'));
+app.use('/api/locations', require('./roomhy-backend/routes/locationRoutes'));
 app.use('/api', require('./roomhy-backend/routes/uploadRoutes'));
 
 // NEW: Website Enquiry Routes (for property enquiries from website form)

@@ -288,8 +288,16 @@
         // Redirect user based on role
         function redirectAfterLogin(user) {
             try {
-                // Redirect to index.html in website folder
-                window.location.href = 'index.html';
+                if (user.role === 'superadmin') {
+                    window.location.href = '/superadmin/superadmin.html';
+                } else if (user.role === 'areamanager') {
+                    window.location.href = '/Areamanager/areaadmin.html';
+                } else if (user.role === 'owner') {
+                    window.location.href = '/propertyowner/index.html';
+                } else {
+                    // Default to website index for tenants and others
+                    window.location.href = 'index.html';
+                }
             } catch (e) {
                 showToast('Redirect failed', 'error');
             }

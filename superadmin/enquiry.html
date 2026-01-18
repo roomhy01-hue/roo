@@ -7,23 +7,6 @@
     <script>
         // API Configuration
         const API_URL = 'https://roomhy-backend.onrender.com';
-        
-        // Debug: Initialize auth from storage at page load
-        console.log('[EnquiryPage] Initializing authentication...');
-        const storedToken = localStorage.getItem('token') || sessionStorage.getItem('token');
-        const storedUser = localStorage.getItem('user');
-        
-        if (storedToken) {
-            window.authToken = storedToken;
-            console.log('[EnquiryPage] Loaded token from storage (length: ' + storedToken.length + ')');
-        } else {
-            console.warn('[EnquiryPage] No token found in storage');
-        }
-        
-        if (storedUser) {
-            window.authUser = JSON.parse(storedUser);
-            console.log('[EnquiryPage] Loaded user from storage:', window.authUser.email);
-        }
     </script>
     <script src="https://cdn.tailwindcss.com"></script>
     <script src="https://unpkg.com/lucide@latest"></script>
@@ -158,6 +141,7 @@
                                             <th class="px-4 py-3">Nearby Location</th>
                                             <th class="px-4 py-3">Owner Name</th>
                                             <th class="px-4 py-3">Owner Contact</th>
+                                            <th class="px-4 py-3">Owner Gmail</th>
                                             <th class="px-4 py-3">Gender</th>
                                             <th class="px-4 py-3">Student Reviews</th>
                                             <th class="px-4 py-3">Employee Rating</th>
@@ -176,7 +160,7 @@
                                         </tr>
                                     </thead>
                                     <tbody id="enquiryBody" class="divide-y divide-gray-100">
-                                        <tr><td colspan="8" class="px-6 py-12 text-center text-gray-400">Syncing database...</td></tr>
+                                        <tr><td colspan="28" class="px-6 py-12 text-center text-gray-400">Syncing database...</td></tr>
                                     </tbody>
                                 </table>
                             </div>
@@ -229,6 +213,7 @@
             <div class="bg-gray-50 p-3 rounded text-left mb-4 border border-gray-200">
                 <div class="text-xs text-gray-500">Login ID:</div><div class="font-mono font-bold text-purple-600" id="modalLoginId">--</div>
                 <div class="text-xs text-gray-500 mt-2">Password:</div><div class="font-mono font-bold text-slate-600" id="modalPassword">--</div>
+                <div class="text-xs text-gray-500 mt-2">Gmail:</div><div class="font-mono font-bold text-blue-600" id="modalGmail">--</div>
             </div>
             <button onclick="closeModal()" class="w-full bg-purple-600 text-white py-2 rounded hover:bg-purple-700 transition">Close</button>
         </div>
@@ -263,42 +248,11 @@
         }
 
         async function fetchEnquiries() {
-            console.log('[Init] fetchEnquiries() called - Super Admin Enquiry Page');            
-            // Check if user is authenticated
-            const user = JSON.parse(localStorage.getItem('user') || 'null');
-            let token = sessionStorage.getItem('token') || localStorage.getItem('token');
-            
-            // Debug: Log all storage keys
-            console.log('[Auth] localStorage keys:', Object.keys(localStorage));
-            console.log('[Auth] sessionStorage keys:', Object.keys(sessionStorage));
-            
-            // If no token found, check window object for a globally set token
-            if (!token && window.authToken) {
-                token = window.authToken;
-                console.log('[Auth] Found token in window.authToken');
-            }
-            
-            console.log('[Auth] User:', user ? user.email : 'NOT FOUND');
-            console.log('[Auth] Token present:', !!token);
-            console.log('[Auth] Token value (first 20 chars):', token ? token.substring(0, 20) + '...' : 'NONE');
-            
-            if (!user || !token) {
-                console.error('[Auth] Authentication failed: No user or token found');
-                const errorMsg = '<tr><td colspan="25" class="px-6 py-12 text-center text-red-600"><strong>Error:</strong> Not authenticated. <a href="../../website/login.html" class="underline">Login here</a></td></tr>';
-                const tbody = document.getElementById('enquiryBody');
-                if (tbody) {
-                    tbody.innerHTML = errorMsg;
-                }
-                return;
-            }
-            
-            if (user.role && user.role !== 'superadmin' && user.role !== 'admin') {
-                console.warn('[Auth] User role is:', user.role, '- this may not have access to visits API');
-            }
-                        const tbody = document.getElementById('enquiryBody');
+            console.log('ðŸ”„ fetchEnquiries() called - Super Admin Enquiry Page');
+            const tbody = document.getElementById('enquiryBody');
             
             if (!tbody) {
-                console.error('Table body element not found! ID: enquiryBody');
+                console.error('âŒ Table body element not found! ID: enquiryBody');
                 return;
             }
             
@@ -309,48 +263,22 @@
                 const token = sessionStorage.getItem('token') || localStorage.getItem('token');
                 const apiUrl = API_URL + '/api/visits/pending';
                 
-                console.log('[API] Fetching from:', apiUrl);
-                console.log('[API] Token available:', !!token);
-                if (!token) {
-                    console.warn('[API] WARNING: No authentication token found in storage!');
-                }
-                
-                const headers = {
-                    'Content-Type': 'application/json'
-                };
-                
-                if (token) {
-                    headers['Authorization'] = `Bearer ${token}`;
-                } else {
-                    console.warn('[API] Attempting API call without authentication token');
-                }
-                
+                console.log('ðŸ”— Fetching from API:', apiUrl);
                 const response = await fetch(apiUrl, {
                     method: 'GET',
-                    headers: headers
+                    headers: {
+                        'Authorization': token ? `Bearer ${token}` : ''
+                    }
                 });
                 
-                console.log('API Response Status:', response.status, response.statusText);
-                
                 if (!response.ok) {
-                    const errorData = await response.json().catch(() => ({}));
-                    console.error('API Error Details:', errorData);
-                    
-                    if (response.status === 401) {
-                        console.error('[API] Authentication error: Token may be expired or invalid');
-                        throw new Error('Unauthorized: Please login again');
-                    } else if (response.status === 403) {
-                        console.error('[API] Permission error: Your account may not have access to this resource');
-                        throw new Error('Forbidden: Your account lacks access');
-                    }
-                    
                     throw new Error(`API responded with ${response.status}: ${response.statusText}`);
                 }
                 
                 const data = await response.json();
-                console.log('[API] API response:', data);
+                console.log('ðŸ“¡ API response:', data);
                 visits = data.visits || data || [];
-                console.log('[API] Loaded from API:', visits.length, 'visits');
+                console.log('✅ Loaded from API:', visits.length, 'visits');
                 
                 if (visits.length > 0) {
                     console.log('   First visit:', {
@@ -361,16 +289,16 @@
                 }
                 
             } catch (apiErr) {
-                console.warn('[Fallback] API fetch failed, using localStorage:', apiErr.message);
+                console.warn('âš ï¸ API fetch failed, falling back to localStorage:', apiErr.message);
                 
                 // Fallback to localStorage
                 try {
                     const raw = localStorage.getItem('roomhy_visits');
-                    console.log('[Fallback] localStorage roomhy_visits exists:', !!raw);
+                    console.log('ðŸ“¦ Fallback - localStorage roomhy_visits exists:', !!raw);
                     visits = JSON.parse(raw || '[]');
-                    console.log('[Fallback] Loaded from localStorage:', visits.length, 'visits');
+                    console.log('ðŸ“¦ Loaded from localStorage:', visits.length, 'visits');
                 } catch (err) {
-                    console.error('[Fallback] Failed to parse localStorage visits:', err);
+                    console.error('âŒ Failed to parse localStorage visits:', err);
                     visits = [];
                 }
                 
@@ -378,11 +306,11 @@
                 try {
                     if (visits.length === 0) {
                         const sessionVisits = JSON.parse(sessionStorage.getItem('roomhy_visits') || '[]');
-                        console.log('[Fallback] Supplemented from sessionStorage:', sessionVisits.length, 'visits');
+                        console.log('ðŸ“¦ Supplemented from sessionStorage:', sessionVisits.length, 'visits');
                         visits = sessionVisits;
                     }
                 } catch (err) {
-                    console.error('[Fallback] Failed to parse sessionStorage visits:', err);
+                    console.error('âŒ Failed to parse sessionStorage visits:', err);
                 }
             }
             
@@ -390,22 +318,22 @@
             const filtered = visits.filter(v => {
                 const hasStatus = ['pending', 'submitted'].includes(v.status);
                 if (!hasStatus) {
-                    console.warn('[Filter] Skipping visit (non-pending status):', v._id, 'Status:', v.status);
+                    console.warn('â­ï¸ Skipping visit (non-pending status):', v._id, 'Status:', v.status);
                 }
                 return hasStatus;
             });
             
             visits = filtered;
-            console.log('[Filter] Filtered to pending/submitted:', visits.length, 'visits');
+            console.log('✅ Filtered to pending/submitted:', visits.length, 'visits');
 
             if(visits.length === 0) {
-                console.warn('[Render] No pending visits found. Showing empty message.');
-                tbody.innerHTML = '<tr><td colspan="25" class="px-6 py-12 text-center text-gray-400">No pending reports found. <a href="javascript:location.reload()" class="text-purple-600 underline">Refresh</a></td></tr>';
+                console.warn('âš ï¸ No pending visits found. Showing empty message.');
+                tbody.innerHTML = '<tr><td colspan="28" class="px-6 py-12 text-center text-gray-400">No pending reports found. <a href="javascript:location.reload()" class="text-purple-600 underline">Refresh</a></td></tr>';
                 renderStatusCounters();
                 return;
             }
             
-            console.log('[Render] Rendering', visits.length, 'visits to table');
+            console.log('ðŸ“‹ Rendering', visits.length, 'visits to table');
 
             tbody.innerHTML = visits.map((v, idx) => {
                 console.log(`   Rendering ${idx + 1}/${visits.length}: ${v._id}`);
@@ -436,6 +364,7 @@
                     <td class="px-4 py-3">${prop.nearbyLocation || v.nearbyLocation || '-'}</td>
                     <td class="px-4 py-3">${prop.ownerName || v.ownerName || '-'}</td>
                     <td class="px-4 py-3">${prop.contactPhone || v.contactPhone || '-'}</td>
+                    <td class="px-4 py-3">${prop.ownerGmail || v.propertyInfo?.ownerGmail || '-'}</td>
                     <td class="px-4 py-3">${v.gender || '-'}</td>
                     <td class="px-4 py-3 text-center bg-amber-50 border-x border-amber-200">
                         <div class="flex items-center justify-center">
@@ -700,8 +629,83 @@
                     }
                 }
                 
+                // Send login credentials to owner's Gmail
+                const ownerGmail = visits[idx].propertyInfo?.ownerGmail || visits[idx].ownerGmail;
+                if (ownerGmail && ownerGmail !== '-') {
+                    try {
+                        const propertyName = visits[idx].propertyInfo?.name || visits[idx].property?.name || 'Your Property';
+                        const emailSubject = `RoomHy Login Credentials - ${propertyName}`;
+                        const emailHtml = `
+                            <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; background-color: #f9fafb;">
+                                <div style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); padding: 30px; border-radius: 10px; margin-bottom: 20px;">
+                                    <h1 style="color: white; margin: 0; font-size: 24px; text-align: center;">🏠 RoomHy Property Portal</h1>
+                                    <p style="color: #e0e7ff; margin: 10px 0 0 0; text-align: center; font-size: 16px;">Your property has been approved!</p>
+                                </div>
+                                
+                                <div style="background: white; padding: 30px; border-radius: 10px; box-shadow: 0 2px 10px rgba(0,0,0,0.1);">
+                                    <h2 style="color: #1f2937; margin-top: 0; font-size: 20px;">Login Credentials</h2>
+                                    <p style="color: #6b7280; margin-bottom: 20px;">Your property <strong>${propertyName}</strong> has been approved and is now live on our platform. Here are your login credentials:</p>
+                                    
+                                    <div style="background: #f3f4f6; padding: 20px; border-radius: 8px; margin: 20px 0; border-left: 4px solid #667eea;">
+                                        <div style="margin-bottom: 15px;">
+                                            <strong style="color: #374151;">Login ID:</strong>
+                                            <div style="font-family: monospace; font-size: 16px; color: #667eea; background: white; padding: 8px; border-radius: 4px; margin-top: 5px; border: 1px solid #e5e7eb;">${loginId}</div>
+                                        </div>
+                                        <div style="margin-bottom: 15px;">
+                                            <strong style="color: #374151;">Password:</strong>
+                                            <div style="font-family: monospace; font-size: 16px; color: #667eea; background: white; padding: 8px; border-radius: 4px; margin-top: 5px; border: 1px solid #e5e7eb;">${password}</div>
+                                        </div>
+                                    </div>
+                                    
+                                    <div style="background: #fef3c7; padding: 15px; border-radius: 8px; margin: 20px 0; border-left: 4px solid #f59e0b;">
+                                        <strong style="color: #92400e;">⚠️ Important:</strong>
+                                        <ul style="color: #92400e; margin: 10px 0 0 0; padding-left: 20px;">
+                                            <li>Please change your password after first login for security</li>
+                                            <li>Keep these credentials safe and do not share them</li>
+                                            <li>Contact support if you have any issues logging in</li>
+                                        </ul>
+                                    </div>
+                                    
+                                    <div style="text-align: center; margin-top: 30px;">
+                                        <a href="https://roomhy.com/login" style="background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); color: white; padding: 12px 30px; text-decoration: none; border-radius: 6px; font-weight: bold; display: inline-block;">Login to Your Account</a>
+                                    </div>
+                                </div>
+                                
+                                <div style="text-align: center; margin-top: 20px; color: #6b7280; font-size: 14px;">
+                                    <p>Need help? Contact our support team at <a href="mailto:support@roomhy.com" style="color: #667eea;">support@roomhy.com</a></p>
+                                    <p>&copy; 2024 RoomHy. All rights reserved.</p>
+                                </div>
+                            </div>
+                        `;
+                        
+                        const emailResponse = await fetch(API_URL + '/api/email/send', {
+                            method: 'POST',
+                            headers: {
+                                'Content-Type': 'application/json',
+                                'Authorization': sessionStorage.getItem('token') || localStorage.getItem('token') || ''
+                            },
+                            body: JSON.stringify({
+                                to: ownerGmail,
+                                subject: emailSubject,
+                                html: emailHtml
+                            })
+                        });
+                        
+                        if (emailResponse.ok) {
+                            console.log('✅ Login credentials email sent successfully to:', ownerGmail);
+                        } else {
+                            console.warn('âš ï¸ Failed to send login credentials email:', emailResponse.status);
+                        }
+                    } catch (emailError) {
+                        console.warn('âš ï¸ Error sending login credentials email:', emailError);
+                    }
+                } else {
+                    console.warn('âš ï¸ No Gmail address found for owner, skipping email notification');
+                }
+                
                 document.getElementById('modalLoginId').innerText = loginId;
                 document.getElementById('modalPassword').innerText = password;
+                document.getElementById('modalGmail').innerText = visits[idx].propertyInfo?.ownerGmail || visits[idx].ownerGmail || '-';
                 document.getElementById('approveModal').classList.add('hidden');
                 document.getElementById('successModal').classList.remove('hidden');
                 document.getElementById('successModal').classList.add('flex');
