@@ -10,9 +10,9 @@ async function seedAdmin() {
         await mongoose.connect(mongoUri);
         console.log('Seeder: Mongo connected');
 
-        const adminEmail = process.env.SEED_ADMIN_EMAIL || 'admin@roomhy.local';
+        const adminEmail = process.env.SEED_ADMIN_EMAIL || 'roomhyadmin@gmail.com';
         const adminPhone = process.env.SEED_ADMIN_PHONE || '9999999999';
-        const adminPassword = process.env.SEED_ADMIN_PASSWORD || 'Admin@123';
+        const adminPassword = process.env.SEED_ADMIN_PASSWORD || 'admin@123';
 
         const existing = await User.findOne({ $or: [{ email: adminEmail }, { role: 'superadmin' }] });
         if (existing) {

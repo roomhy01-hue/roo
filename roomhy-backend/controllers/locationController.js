@@ -15,7 +15,13 @@ exports.getCities = async (req, res) => {
         const cities = [
             { id: 'ct_1', name: 'Bangalore', state: 'Karnataka', status: 'Active', image: null },
             { id: 'ct_2', name: 'Chennai', state: 'Tamil Nadu', status: 'Active', image: null },
-            { id: 'ct_3', name: 'Coimbatore', state: 'Tamil Nadu', status: 'Active', image: null }
+            { id: 'ct_3', name: 'Coimbatore', state: 'Tamil Nadu', status: 'Active', image: null },
+            { id: 'ct_4', name: 'Tirunelveli', state: 'Tamil Nadu', status: 'Active', image: null },
+            { id: 'ct_5', name: 'Kota', state: 'Rajasthan', status: 'Active', image: null },
+            { id: 'ct_6', name: 'Sikar', state: 'Rajasthan', status: 'Active', image: null },
+            { id: 'ct_7', name: 'Indore', state: 'Madhya Pradesh', status: 'Active', image: null },
+            { id: 'ct_8', name: 'Pune', state: 'Maharashtra', status: 'Active', image: null },
+            { id: 'ct_9', name: 'Delhi', state: 'Delhi', status: 'Active', image: null }
         ];
 
         res.status(200).json({

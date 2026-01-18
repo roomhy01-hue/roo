@@ -46,8 +46,76 @@ app.use('/api/locations', require('./routes/locationRoutes'));
 app.use('/api/favorites', require('./routes/favoritesRoutes'));
 app.use('/api/bids', require('./routes/bidsRoutes'));
 app.use('/api/kyc', require('./routes/kycRoutes'));
+app.use('/api/signups', require('./routes/kycRoutes'));
 app.use('/api/cities', require('./routes/citiesRoutes'));
 app.use('/api', require('./routes/uploadRoutes'));
+// Signup route (forwards to kyc submit)
+app.post('/signup', async (req, res) => {
+    try {
+        const signupData = req.body;
+
+        // Transform the data to match kyc format
+        const kycData = {
+            id: 'roomhyweb' + String(Date.now()).slice(-6),
+            firstName: signupData.firstName || signupData.name?.split(' ')[0] || '',
+            lastName: signupData.lastName || signupData.name?.split(' ').slice(1).join(' ') || '',
+            email: signupData.email,
+            phone: signupData.phone,
+            password: signupData.password,
+            createdAt: new Date().toISOString(),
+            status: 'pending',
+            loginId: signupData.email,
+            kycStatus: 'not_submitted'
+        };
+
+        // Check if email already exists
+        const existing = global.signups ? global.signups.find(s => s.email === kycData.email) : null;
+        if (existing) {
+            return res.status(400).json({ message: 'Email already registered' });
+        }
+
+        // Initialize signups array if not exists
+        if (!global.signups) global.signups = [];
+
+        // Add to signups array
+        global.signups.push(kycData);
+
+        // Send email notification to superadmin
+        try {
+            const mailer = require('./utils/mailer');
+            const superadminEmail = process.env.SMTP_USER || 'roomhy01@gmail.com';
+            const subject = 'New User Signup - Account Created';
+            const html = `
+                <div style="font-family: Arial, sans-serif; max-width: 600px; margin: 0 auto;">
+                    <h2 style="color: #333;">New User Account Created</h2>
+                    <p>A new user has created an account and is pending verification.</p>
+                    <div style="background: #f5f5f5; padding: 15px; border-radius: 5px; margin: 15px 0;">
+                        <p><strong>Name:</strong> ${kycData.firstName} ${kycData.lastName}</p>
+                        <p><strong>Email:</strong> ${kycData.email}</p>
+                        <p><strong>Phone:</strong> ${kycData.phone || 'Not provided'}</p>
+                        <p><strong>User ID:</strong> ${kycData.id}</p>
+                        <p><strong>Status:</strong> ${kycData.status}</p>
+                        <p><strong>Created:</strong> ${new Date(kycData.createdAt).toLocaleString()}</p>
+                    </div>
+                    <p>Please review and verify this user in the superadmin new signups panel.</p>
+                </div>
+            `;
+            await mailer.sendMail(superadminEmail, subject, '', html);
+            console.log('Signup notification email sent successfully');
+        } catch (emailError) {
+            console.error('Failed to send signup notification email:', emailError);
+        }
+
+        res.status(201).json({ 
+            message: 'Account created successfully', 
+            data: { user: { name: kycData.firstName + ' ' + kycData.lastName, email: kycData.email, loginId: kycData.email, role: 'tenant', id: kycData.id } }
+        });
+    } catch (error) {
+        console.error('Error in signup:', error);
+        res.status(500).json({ message: 'Error creating account' });
+    }
+});
+
 // Chat API
 app.use('/api/chat', require('./routes/chatRoutes'));
 
@@ -199,7 +267,7 @@ io.on('connection', (socket) => {
 });
 
 // Start Server
-const PORT = process.env.PORT || 3000;
+const PORT = process.env.PORT || 5000;
 server.listen(PORT, '0.0.0.0', () => {
     console.log(`Server running on port ${PORT}`);
 });
